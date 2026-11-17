@@ -1,3 +1,61 @@
+# 2026-11-17 黑暗之魂 2 原罪学者：不再经过 DXGI 工厂取适配器
+
+游戏目录里的 `dxgi.dll` 是「Darksouls lighting engine for DS2/3」（rage vitamins
+0.9.4，12,861,440 B），它自己就是 DXGI 代理并加载了 hook 库，同时接管 `d3d11.dll`
+与 `d3d12.dll` 的导出。它的 `DirectXHook.log` 会记录每次 `Redirecting ...` 与自己的
+SEH 崩溃报告。
+
+## 现象
+
+本插件通过 `winmm.dll` 入口挂载（游戏的导入表里没有 `version.dll`）。开启 NR 后
+立刻闪退：
+
+```
+Redirecting CreateDXGIFactory2(Flags = 0x80000000, riid = {1BC6EA02-…} /* IDXGIFactory4 */)
+Returning IDXGIFactory object 00000262367B1BB0.
+Redirecting D3D11On12CreateDevice(pDevice = …, Flags = 0xd20d750, …)
+Unhandled Exception in Game\dxgi.dll at 0x29ff35  (read at 0xffffffffffffffff)
+```
+
+## 根因
+
+`ModelRuntime::Adapter()` 为了拿 GPU 厂商 ID，自己 `CreateDXGIFactory1` 再
+`EnumAdapterByLuid`。这条调用在游戏目录存在 DXGI 代理时解析到代理的导出，代理返回
+给我们的工厂对象是它自己的包装，之后对它的枚举调用落到错误的入口，崩溃发生在代理自
+己的代码里——**不是我们的地址空间，也不是模型**。
+
+## 修法
+
+厂商信息本来就拿得到：bridge 从游戏的 D3D11 设备经 `IDXGIDevice::GetAdapter()`
+得到 adapter，直接 `GetDesc()` 读 `VendorId`，再交给 `ModelRuntime::Initialize()`。
+`Adapter()` 整个删除，插件进程内不再有任何 `CreateDXGIFactory*` 调用。
+
+`D3D12CreateDevice(adapter.Get())` 保持原样未改：对照实验（先只删工厂、保留传
+adapter）实测通过，说明传游戏自己的 adapter 对象是安全的，需要避免的只是工厂。
+
+DX12 工程同样处理，但它无本地 adapter 可取，改为用 `InstallCapture` 已有的做法——按
+全路径加载 system32 的 `dxgi.dll` 再取 `CreateDXGIFactory1`，绕开进程导入表。
+
+## 验证
+
+- 双 LUID 一致：`bridge: D3D12 LUID 00000000:0001303E, game adapter LUID 00000000:0001303E`
+- `model: D3D12_Init_Ext returned 1`，`pass: frame … ngx 1 passes 1` 连续 60 帧
+- 4K HDR 输入（`format 10` = `R16G16B16A16_FLOAT`，`encoded 1`）走 encode 分支
+- 光照引擎的 `dxgi.dll` 全程未改动
+
+## 部署
+
+DX11 全量 5 个目标 + 黑暗之魂 2（`winmm.dll` 入口）刷新到 `nvngx.dll_litedx11.dll`
+`330E75302150…`；DX12 全量 24 个目标刷新到 `nvngx.dll_litedx12.dll`
+`39A736771082…`。INI 与 266 MB 模型均未改动。
+
+## 遗留
+
+面板 Resources 页的三张预览图在本作仍显示 `Preview unavailable`：`Preview12::Tile`
+对深度/动量格式的白名单过窄，本作的深度是 `R32_UINT`、动量是 `R16G16_UNORM`，两者
+都被拒。模型路径不受影响（`pass.cpp` 会先把 guides 转成期望格式）。按用户要求本轮
+不处理。
+
 # 2026-11-10 移除 `Sharpness`（unsharp mask）
 
 与 DX12 同步：实测无收益，成本是每像素 4 次邻域采样加 4 次 `SrgbToLinear`。删除
