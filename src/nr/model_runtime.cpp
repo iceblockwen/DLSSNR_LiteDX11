@@ -2,7 +2,6 @@
 #include "model_runtime.hpp"
 #include "ngx_initialization.hpp"
 #include "../graphics.hpp"
-#include <dxgi1_6.h>
 #include <filesystem>
 extern "C" int __cdecl LiteNrCreate(lite::nr::CreateFn, ID3D12GraphicsCommandList*, int, const void*, void**);
 extern "C" int __cdecl LiteNrEvaluate(lite::nr::EvaluateFn, ID3D12GraphicsCommandList*, const void*, const void*, void*);
