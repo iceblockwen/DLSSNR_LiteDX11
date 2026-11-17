@@ -168,6 +168,9 @@ class Bridge11
     void QueuePreview(ID3D12Resource*, D3D12_RESOURCE_STATES);
     ComPtr<ID3D11ShaderResourceView> PreviewImage() const;
     ID3D12Device* Device() const;
+    // Vendor of the adapter the bridge's D3D12 device runs on. NGX needs it, and asking DXGI for
+    // it would put a factory call in the hands of any proxy the process has loaded.
+    unsigned Vendor() const;
 
   private:
     struct Impl;

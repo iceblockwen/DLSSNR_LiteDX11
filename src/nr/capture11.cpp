@@ -147,7 +147,7 @@ HRESULT Model11(NativeCaptureState& native, ID3D11DeviceContext* context, const 
         native.modelBridge = std::make_unique<Bridge11>(context);
     }
     auto* device = native.modelBridge->Device();
-    auto hr = Runtime().Initialize(device);
+    auto hr = Runtime().Initialize(device, native.modelBridge->Vendor());
     if (FAILED(hr))
     {
         return hr;
@@ -666,7 +666,7 @@ void NativeFrame11(IDXGISwapChain* swap, ID3D11DeviceContext* context)
             {
                 native.modelBridge = std::make_unique<Bridge11>(context);
             }
-            if (FAILED(Runtime().Initialize(native.modelBridge->Device())))
+            if (FAILED(Runtime().Initialize(native.modelBridge->Device(), native.modelBridge->Vendor())))
             {
                 depth::Release(native.device.Get());
                 if (!PreviewActive())

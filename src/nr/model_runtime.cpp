@@ -123,34 +123,7 @@ HRESULT ModelRuntime::Discover()
     }
     return S_OK;
 }
-HRESULT ModelRuntime::Adapter(ID3D12Device* d, unsigned& vendor)
-{
-    if (!d)
-    {
-        return E_POINTER;
-    }
-    ComPtr<IDXGIFactory4> factory;
-    auto hr = CreateDXGIFactory1(IID_PPV_ARGS(&factory));
-    if (FAILED(hr))
-    {
-        return hr;
-    }
-    ComPtr<IDXGIAdapter1> adapter;
-    hr = factory->EnumAdapterByLuid(d->GetAdapterLuid(), IID_PPV_ARGS(&adapter));
-    if (FAILED(hr))
-    {
-        return hr;
-    }
-    DXGI_ADAPTER_DESC1 desc{};
-    hr = adapter->GetDesc1(&desc);
-    if (FAILED(hr))
-    {
-        return hr;
-    }
-    vendor = desc.VendorId;
-    return S_OK;
-}
-HRESULT ModelRuntime::Initialize(ID3D12Device* d)
+HRESULT ModelRuntime::Initialize(ID3D12Device* d, unsigned vendor)
 {
     std::lock_guard lock(mutex);
     if (!d)
@@ -165,16 +138,22 @@ HRESULT ModelRuntime::Initialize(ID3D12Device* d)
     {
         return status.error;
     }
-    auto hr = Adapter(d, status.vendor);
-    if (FAILED(hr))
+    // Read off the game's own adapter by the bridge. Enumerating a DXGI factory for it would hand
+    // the call to whichever proxy loaded next in the process, and the object it returns is not
+    // ours to trust.
+    if (vendor)
     {
-        return Fail(hr, L"Cannot identify NR adapter");
+        status.vendor = vendor;
+    }
+    if (!status.vendor)
+    {
+        return Fail(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED), L"Cannot identify NR adapter");
     }
     if (status.vendor != 0x10de)
     {
         return Fail(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED), L"This adapter is not NVIDIA; real NGX/NR validation is unavailable");
     }
-    hr = Discover();
+    auto hr = Discover();
     if (hr != S_OK)
     {
         return Fail(status.error, status.reason);

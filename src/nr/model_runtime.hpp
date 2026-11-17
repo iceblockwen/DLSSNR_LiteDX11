@@ -61,7 +61,9 @@ class ModelRuntime
     };
     explicit ModelRuntime(std::wstring directory);
     HRESULT Discover();
-    HRESULT Initialize(ID3D12Device*);
+    // The vendor is read by the bridge and supplied once, before any feature is created. A later
+    // call may omit it; the runtime already knows which adapter it runs on.
+    HRESULT Initialize(ID3D12Device*, unsigned vendor = 0);
     ModelStatus Snapshot() const;
     bool Available() const noexcept
     {
@@ -76,7 +78,6 @@ class ModelRuntime
     unsigned Create(ID3D12GraphicsCommandList*, void**);
     unsigned Evaluate(ID3D12GraphicsCommandList*, void*);
     unsigned Release(void*);
-    static HRESULT Adapter(ID3D12Device*, unsigned& vendor);
 
   private:
     mutable std::recursive_mutex mutex;

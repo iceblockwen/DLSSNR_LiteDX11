@@ -112,6 +112,7 @@ struct BridgeTransport
     std::recursive_mutex mutex;
     UINT64 value{};
     bool failed{};
+    unsigned vendor{};
     explicit BridgeTransport(ID3D11DeviceContext* input)
     {
         ThrowIfFailed(input->QueryInterface(IID_PPV_ARGS(&context)));
@@ -122,6 +123,12 @@ struct BridgeTransport
         ThrowIfFailed(base.As(&dxgi));
         ComPtr<IDXGIAdapter> adapter;
         ThrowIfFailed(dxgi->GetAdapter(&adapter));
+        // Read here rather than through a DXGI factory: a proxy in the process owns that function
+        // and its returned object, and NGX only wants the vendor. This adapter is the one the
+        // game's device actually runs on.
+        DXGI_ADAPTER_DESC desc{};
+        ThrowIfFailed(adapter->GetDesc(&desc));
+        vendor = desc.VendorId;
         ThrowIfFailed(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device12)));
         D3D12_COMMAND_QUEUE_DESC q{};
         q.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
@@ -852,5 +859,9 @@ ComPtr<ID3D11ShaderResourceView> Bridge11::PreviewImage() const
 ID3D12Device* Bridge11::Device() const
 {
     return impl->device12.Get();
+}
+unsigned Bridge11::Vendor() const
+{
+    return impl->transport->vendor;
 }
 }
