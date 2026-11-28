@@ -4,6 +4,7 @@
 cbuffer Params:register(b0) {
  uint w,h,display;float white,preMul;uint liveExposure;
  float differenceGain;uint composed;float exponent,trim;uint reserved;
+ float sharpness;
 };
 Texture2D<float4> source:register(t0),exposure:register(t3);
 RWTexture2D<float4> target:register(u0);

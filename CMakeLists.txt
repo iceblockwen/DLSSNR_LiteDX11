@@ -63,6 +63,9 @@ function(litedx11_shader source entry profile symbol)
 endfunction()
 litedx11_shader(lite_encode Main cs_5_0 liteEncodeShader)
 litedx11_shader(lite_resolve Main cs_5_0 liteResolveShader)
+# Same source, second build: the sharpening block only exists in this one, so the
+# default path pays nothing for it. See the comment in lite_resolve.hlsl.
+litedx11_shader(lite_resolve Main cs_5_0 liteResolveSharpShader /DLITE_SHARPEN)
 litedx11_shader(lite_guide Main cs_5_0 liteGuideShader)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/src/nr/shaders/lite_common.hlsli")

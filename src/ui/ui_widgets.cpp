@@ -56,6 +56,8 @@ const char* SliderTip(const char* label)
          "Skin detail strength. -1 follows Local structure; 0 or above sets it independently. Applies when editing ends, rebuilding NR histories once. Default: -1."},
         {"Difference gain",
          "Original + Gain * (NR - Original). 0 shows original, 1 normal NR, 2 doubles the change. Default: 1."},
+        {"Sharpness",
+         "Contrast-adaptive sharpening after the model answer. The limiter caps the lobe at what each texel's own neighbourhood allows, so edges gain slope without halos. Applies immediately; it does not rebuild NR histories. Default: 0 (off)."},
         {"Manual / fallback",
          "Reference white in Manual mode, or the initial fallback if game exposure or input measurement is unavailable. Display-referred input always uses white 1. Default: 1."},
         {"White trim",

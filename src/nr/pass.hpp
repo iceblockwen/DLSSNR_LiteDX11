@@ -14,6 +14,7 @@ struct PassSettings
     bool panelStatistics{}; // runtime demand only; never persisted
     float differenceGain = 1;
     bool composed = true;
+    float sharpness{};
 
     unsigned preset{}, style{}, autoMask = 1, uiCorrection{};
     float intensity = 1, structure = 1, tone = 1, skin = -1;

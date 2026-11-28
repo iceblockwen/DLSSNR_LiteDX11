@@ -527,6 +527,17 @@ void Panel::Impl::BuildUi()
                     ItemTip(
                         "Pass the model's UI correction hint (DLSSNR.UICorrection). DLSSNR_LiteDX11 still captures after upscale, before or after the game's UI depending on the game. Changing this rebuilds histories. Default: off.");
                     slider("Difference gain", modelSettings.pass.differenceGain, 0, 2, 1);
+                    // Resolve-time only: the model and its history are unaffected, so this
+                    // slider commits on every change instead of waiting for edit end.
+                    SliderResetWidth("Sharpness");
+                    if (PanelSliderFloat("Sharpness", &modelSettings.pass.sharpness, 0, 1, "%.3f"))
+                    {
+                        modelChanged = true;
+                    }
+                    ImGui::SameLine();
+                    ImGui::PushID("Sharpness");
+                    modelChanged |= ResetValue(modelSettings.pass.sharpness, 0);
+                    ImGui::PopID();
                     modelChanged |= ImGui::Checkbox("Preserve HDR highlights", &modelSettings.pass.composed);
                     ItemTip("Compose the model result with the original input; off applies the model output directly. Switching resets NR history.");
                 }

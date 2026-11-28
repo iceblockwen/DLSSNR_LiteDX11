@@ -48,6 +48,7 @@ void ConfigureModel(const wchar_t* ini)
     p.structure = Float(ini, L"Structure", L"1");
     p.tone = Float(ini, L"Tone", L"1");
     p.skin = Float(ini, L"Skin", L"-1");
+    p.sharpness = Float(ini, L"Sharpness", L"0");
     p.preset = GetPrivateProfileIntW(L"NeuralRendering", L"Preset", 0, ini);
     p.style = GetPrivateProfileIntW(L"NeuralRendering", L"Style", 0, ini);
     p.autoMask = GetPrivateProfileIntW(L"NeuralRendering", L"AutoMask", 1, ini);
@@ -87,6 +88,7 @@ void SetModelSettings(const ModelSettings& input, bool persist)
     p.structure = Clamped(p.structure, 0, 2, 1);
     p.tone = Clamped(p.tone, 0, 2, 1);
     p.skin = Clamped(p.skin, -1, 2, -1);
+    p.sharpness = Clamped(p.sharpness, 0, 1, 0);
     p.gpuTiming = p.panelStatistics = false;
     auto& w = p.white;
     if (unsigned(w.mode) > 2)
@@ -137,6 +139,7 @@ void SetModelSettings(const ModelSettings& input, bool persist)
     Save(L"Structure", p.structure);
     Save(L"Tone", p.tone);
     Save(L"Skin", p.skin);
+    Save(L"Sharpness", p.sharpness);
     Save(L"WhiteMode", float(unsigned(w.mode)));
     Save(L"ManualWhite", w.manual);
     Save(L"WhiteTrim", w.trim);
