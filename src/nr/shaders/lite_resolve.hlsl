@@ -30,8 +30,10 @@ float3 Neighbour(float3 v){return display?SrgbToLinear(v):Decode(SrgbToLinear(v)
 #ifdef LITE_SHARPEN
  // Contrast-adaptive sharpening after the compose, which is the last step that rewrites
  // the local luma, and before ApplyGain so DifferenceGain scales the sharpening with the
- // rest of the difference. The limiter is FidelityFX RCAS: it derives the largest lobe a
- // texel can take without overshooting its own ring, so edges gain slope instead of halos.
+ // rest of the difference. The limiter is FidelityFX RCAS: the lobe it derives follows the
+ // texel's own ring, so flat and blown-out areas are left alone and only real contrast
+ // gains slope. It is not a halo-free filter - at 1.0 the lobe is at its -0.1875 bound,
+ // which is a 4x gain on the high-pass, so the amount is meant to be tuned, not maxed.
  // The ring must be sampled from `model`, never from `original` or `target`: with a
  // bridge-provided colour output those are the textures being written.
  //
@@ -49,9 +51,14 @@ float3 Neighbour(float3 v){return display?SrgbToLinear(v):Decode(SrgbToLinear(v)
   float3 en=max(e/localScale,0),bn=max(nb/localScale,0),dn=max(nd/localScale,0);
   float3 fn=max(nf/localScale,0),hn=max(nh/localScale,0);
   float3 minRGB=min(min(bn,dn),min(fn,hn)),maxRGB=max(max(bn,dn),max(fn,hn));
-  // Numerically stable RCAS limiters; the peaks are the ring's own extremes.
+  // Numerically stable RCAS limiters; the peaks are the ring's own extremes. The second
+  // denominator is `min`, not the `max` the reference writes: 4*minRGB-4 is zero when the
+  // ring is pure white, and max(0, -1e-5) keeps that zero, so 0/0 turned the texel into a
+  // NaN on any flat highlight. min() holds the denominator at -1e-5 instead, which leaves
+  // the lobe at 0 there - a blown-out area is not sharpened - and leaves every other case
+  // identical, because -hitMin wins the max below either way.
   float3 hitMin=minRGB/max(4.0*maxRGB,1e-5);
-  float3 hitMax=(1.0-maxRGB)/max(4.0*minRGB-4.0,-1e-5);
+  float3 hitMax=(1.0-maxRGB)/min(4.0*minRGB-4.0,-1e-5);
   float3 lobeRGB=max(-hitMin,hitMax);
   float lobe=max(-0.1875,min(max(lobeRGB.r,max(lobeRGB.g,lobeRGB.b)),0.0))*sharpness;
   result=((bn+dn+fn+hn)*lobe+en)*rcp(4.0*lobe+1.0)*localScale;
