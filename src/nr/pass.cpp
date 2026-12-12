@@ -195,7 +195,7 @@ struct Recording
     Frame12 input;
     ComPtr<ID3D12Resource> exposure;
     ComPtr<ID3D12RootSignature> root;
-    ComPtr<ID3D12PipelineState> encodePso, resolvePso, resolveSharpPso, guidePso;
+    ComPtr<ID3D12PipelineState> encodePso, resolvePso, guidePso;
     ComPtr<ID3D12DescriptorHeap> heap;
     std::shared_ptr<WhiteReadback> meter;
     std::shared_ptr<TimingResources> timing;
@@ -282,7 +282,7 @@ struct PassExecutor12::Impl
     ComPtr<ID3D12Device> device;
     ModelRuntime& backend;
     ComPtr<ID3D12RootSignature> root;
-    ComPtr<ID3D12PipelineState> encodePso, resolvePso, resolveSharpPso, guidePso;
+    ComPtr<ID3D12PipelineState> encodePso, resolvePso, guidePso;
     std::unique_ptr<WhiteMeter12> meter;
     WhitePoint white;
     std::shared_ptr<Context> context;
@@ -346,25 +346,20 @@ struct PassExecutor12::Impl
     }
     void Shaders()
     {
-        if (root && resolvePso && resolveSharpPso)
+        if (root && resolvePso)
         {
             return;
         }
         D3D12_DESCRIPTOR_RANGE ranges[2]{{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 4, 0, 0, 0},
                                          {D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 2, 0, 0, 4}};
         // The shaders only use Load(), so the root signature needs no sampler.
-        // One root signature, four pipelines: encode, resolve plain, resolve with the
-        // contrast-adaptive sharpening, and guide retyping. The two resolve variants come from
-        // one source: FXC predicates a large branch flat instead of honouring [branch], so a
-        // runtime `if` would still pay for the four neighbourhood taps when sharpness is 0.
+        // One root signature for encode, resolve and guide retyping.
         // 12 words covers the widest cbuffer (resolve: 11 shared + sharpness); the guide pass
         // declares two and the extra words are simply never read.
         ComputePipeline(device.Get(), ranges, 2, 12, liteEncodeShader, sizeof(liteEncodeShader),
                         root.GetAddressOf(), encodePso.GetAddressOf());
         ComputePipeline(device.Get(), ranges, 2, 12, liteResolveShader, sizeof(liteResolveShader),
                         root.GetAddressOf(), resolvePso.GetAddressOf());
-        ComputePipeline(device.Get(), ranges, 2, 12, liteResolveSharpShader, sizeof(liteResolveSharpShader),
-                        root.GetAddressOf(), resolveSharpPso.GetAddressOf());
         ComputePipeline(device.Get(), ranges, 2, 12, liteGuideShader, sizeof(liteGuideShader),
                         root.GetAddressOf(), guidePso.GetAddressOf());
     }
@@ -769,7 +764,6 @@ struct PassExecutor12::Impl
         recording->root = root;
         recording->encodePso = encodePso;
         recording->resolvePso = resolvePso;
-        recording->resolveSharpPso = resolveSharpPso;
         recording->guidePso = guidePso;
         if (!ctx->answer)
         {
@@ -1052,9 +1046,7 @@ struct PassExecutor12::Impl
                 entry.Add(ctx->output.Get(), SRV, UAV);
             }
             entry.Flush(list);
-            // Two compiled variants rather than a shader-side switch: the plain one simply has
-            // no sharpening taps, so the cost is exactly zero when the feature is off.
-            run(6, c, settings.sharpness > 0 ? resolveSharpPso.Get() : resolvePso.Get());
+            run(6, c, resolvePso.Get());
             Transition(list, resolveTarget, UAV, SRV);
             if (!frame.colorOutput)
             {

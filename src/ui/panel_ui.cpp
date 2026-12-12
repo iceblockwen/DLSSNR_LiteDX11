@@ -530,10 +530,7 @@ void Panel::Impl::BuildUi()
                     // Resolve-time only: the model and its history are unaffected, so this
                     // slider commits on every change instead of waiting for edit end.
                     SliderResetWidth("Sharpness");
-                    if (PanelSliderFloat("Sharpness", &modelSettings.pass.sharpness, 0, 1, "%.3f"))
-                    {
-                        modelChanged = true;
-                    }
+                    modelChanged |= PanelSliderFloat("Sharpness", &modelSettings.pass.sharpness, 0, 1, "%.3f");
                     ImGui::SameLine();
                     ImGui::PushID("Sharpness");
                     modelChanged |= ResetValue(modelSettings.pass.sharpness, 0);
